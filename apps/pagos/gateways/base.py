@@ -31,10 +31,15 @@ class ResultadoPago:
     aprobado: bool
     referencia: str = ""
     detalle: dict = field(default_factory=dict)
+    pendiente: bool = False  # el proveedor aún no resuelve (p. ej. pago en revisión): ni aprobado ni rechazado
+    monto: int | None = None  # monto que el proveedor dice haber cobrado; si viene, se contrasta con el de la venta
 
 
 class PasarelaPago(ABC):
     nombre = "base"
+    # True si un pago rechazado aún puede aprobarse después (el cliente reintenta con otro medio dentro de la misma
+    # orden, como en Mercado Pago). En Webpay no: cada token se usa una sola vez.
+    reabrir_rechazados = False
 
     @abstractmethod
     def iniciar(self, orden: OrdenPago, url_retorno: str) -> InicioPago:

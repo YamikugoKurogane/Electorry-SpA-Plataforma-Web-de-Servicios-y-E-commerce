@@ -16,7 +16,7 @@ from django.conf import settings
 
 from .base import InicioPago, OrdenPago, PasarelaError, PasarelaPago, ResultadoPago
 
-RUTA = "/rswebpaytransbank/v1.2/transactions"
+RUTA = "/rswebpaytransaction/api/webpay/v1.2/transactions"  # ver referencia API REST de Webpay Plus
 
 
 class WebpayGateway(PasarelaPago):
@@ -56,7 +56,13 @@ class WebpayGateway(PasarelaPago):
         aprobado = resp.get("status") == "AUTHORIZED" and resp.get("response_code") == 0
         # Solo se guardan campos no sensibles.
         detalle = {k: resp.get(k) for k in ("status", "response_code", "amount", "buy_order", "authorization_code", "payment_type_code", "installments_number") if k in resp}
-        return ResultadoPago(aprobado=aprobado, referencia=str(resp.get("authorization_code", "")), detalle=detalle)
+        monto = resp.get("amount")
+        return ResultadoPago(
+            aprobado=aprobado,
+            referencia=str(resp.get("authorization_code", "")),
+            detalle=detalle,
+            monto=int(monto) if isinstance(monto, (int, float)) else None,
+        )
 
     def token_desde_request(self, request):
         data = request.POST if request.method == "POST" else request.GET

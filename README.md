@@ -137,11 +137,26 @@ docker compose start web correo nginx
 Los respaldos viven en el mismo servidor: cópialos periódicamente a otro lugar (ver `docs/RESPALDOS.md`, sección 4).
 
 ## Pasarela de pago (D5)
-`PAYMENT_GATEWAY=sandbox` (simulada, solo si `DEBUG`/`PAYMENT_SANDBOX_PERMITIDO`) o `webpay` (Transbank REST;
-por defecto ambiente de integración con credenciales públicas). Para Mercado Pago: crear
-`apps/pagos/gateways/mercadopago.py` que implemente `PasarelaPago` y registrarlo en `gateways/__init__.py`.
-No se toca el módulo de ventas (EC-03). **El adaptador Webpay no pudo probarse contra Transbank en el entorno de
-desarrollo (sin red): valídalo en su ambiente de integración antes de producción.**
+`PAYMENT_GATEWAY` es la pasarela predeterminada: `sandbox` (simulada, solo si `DEBUG`/`PAYMENT_SANDBOX_PERMITIDO`),
+`webpay` (Transbank REST; por defecto ambiente de integración con credenciales públicas) o `mercadopago`
+(Checkout Pro). Con `PAYMENT_GATEWAYS=webpay,mercadopago` el cliente elige el medio en la pantalla de pago; si solo
+hay uno, se usa directo. Cada medio es un adaptador que implementa `PasarelaPago` (`apps/pagos/gateways/`).
+No se toca el módulo de ventas (EC-03).
+
+**Mercado Pago.** Variables: `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` (panel «Tus integraciones» →
+tu aplicación → Webhooks). La confirmación confiable es el **webhook**, no el regreso del cliente:
+`https://<tu-dominio>/pagos/webhook/mercadopago/` (se envía en cada preferencia como `notification_url`; basta con
+generar la clave secreta en el panel). El aviso se valida con la firma HMAC `x-signature`, y el estado y el monto
+del pago se consultan siempre a la API; nunca se confía en lo que llega por la URL. En desarrollo local Mercado
+Pago no puede llamar a `localhost`: usa un túnel (ngrok) y define `PAYMENT_PUBLIC_BASE_URL=https://xxxx.ngrok-free.app`.
+Sin HTTPS público el pago funciona igual, pero el cliente debe pulsar «Volver al sitio» y no hay aviso automático.
+
+Todo pago aprobado se contrasta con el monto de la venta. Si un cliente llegara a pagar por dos medios distintos, o se
+aprueba un pago sobre una venta cancelada, el pago queda registrado con `detalle.alerta` (`doble_pago`,
+`venta_no_pagable`, `monto_no_coincide`) y un error en el log `electorry.pagos`: requiere revisión y reembolso manual.
+
+**Los adaptadores Webpay y Mercado Pago se probaron con respuestas simuladas, no contra los ambientes reales: valídalos
+con credenciales de prueba antes de producción.**
 
 ## Variables de entorno
 Ver `.env.example`. Obligatoria en producción: `DJANGO_SECRET_KEY` (la app no arranca sin ella).
