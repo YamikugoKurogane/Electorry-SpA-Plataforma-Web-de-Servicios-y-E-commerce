@@ -232,10 +232,14 @@ EMPRESA = {
     "texto_inicio": "Cotiza servicios eléctricos y compra productos en un solo lugar. Sigue el estado de tu solicitud en línea, sin perder mensajes ni esperar días por una respuesta.",
 }
 
-# Pasarela de pago (D5). Valores: "sandbox" | "webpay"
-PAYMENT_GATEWAY = env("PAYMENT_GATEWAY", "sandbox")
+# Pasarela de pago (D5). Valores: "sandbox" | "webpay" | "mercadopago"
+PAYMENT_GATEWAY = env("PAYMENT_GATEWAY", "sandbox")  # pasarela predeterminada
+# Medios que se ofrecen al cliente en el checkout, separados por coma (p. ej. "webpay,mercadopago").
+# Si se omite, se ofrece solo PAYMENT_GATEWAY.
+PAYMENT_GATEWAYS = env_list("PAYMENT_GATEWAYS", "") or [PAYMENT_GATEWAY]
 if TESTING:
-    PAYMENT_GATEWAY = "sandbox"  # <-- AGREGA ESTAS DOS LÍNEAS
+    PAYMENT_GATEWAY = "sandbox"
+    PAYMENT_GATEWAYS = ["sandbox"]
 # El sandbox simula pagos: no debe quedar activo en producción por accidente.
 PAYMENT_SANDBOX_PERMITIDO = DEBUG or TESTING or env_bool("PAYMENT_SANDBOX_PERMITIDO", False)
 PAYMENT_TIMEOUT = int(env("PAYMENT_TIMEOUT", "10"))
@@ -245,6 +249,12 @@ WEBPAY_API_SECRET = env(
     "WEBPAY_API_SECRET",
     "579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C",  # secreto público de integración
 )
+# URL pública del sitio para los retornos y avisos de los proveedores (opcional). En desarrollo, con un túnel:
+# PAYMENT_PUBLIC_BASE_URL=https://xxxx.ngrok-free.app
+PAYMENT_PUBLIC_BASE_URL = env("PAYMENT_PUBLIC_BASE_URL", "")
+# Mercado Pago (Checkout Pro). Ambos valores están en el panel «Tus integraciones» de tu aplicación.
+MERCADOPAGO_ACCESS_TOKEN = env("MERCADOPAGO_ACCESS_TOKEN", "")
+MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", "")
 
 # ---------------------------------------------------------------- API (DRF)
 REST_FRAMEWORK = {

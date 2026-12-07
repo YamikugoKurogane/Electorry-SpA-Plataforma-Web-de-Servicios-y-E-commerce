@@ -3,6 +3,16 @@
 {% block content %}
 <div class="card narrow stack"><h1>Pagar {{ venta.codigo }}</h1>
   <p>Total a pagar: <span class="price">{{ venta.total|clp }}</span></p>
+  {% if opciones %}
   <p class="muted small">Serás redirigido a la pasarela de pago. Tus datos de tarjeta nunca pasan por Electorry.</p>
-  <form method="post" data-once>{% csrf_token %}<button class="btn" type="submit">Ir a pagar</button></form></div>
+  <form method="post" data-once>{% csrf_token %}
+    {% if opciones|length > 1 %}
+    <fieldset class="items"><legend>Elige cómo pagar</legend>
+      {% for valor, etiqueta in opciones %}<div class="field check"><label><input type="radio" name="proveedor" value="{{ valor }}"{% if forloop.first %} checked{% endif %}> {{ etiqueta }}</label></div>{% endfor %}
+    </fieldset>
+    {% endif %}
+    <button class="btn" type="submit">Ir a pagar</button></form>
+  {% else %}
+  <p class="muted">Por ahora no hay medios de pago disponibles. Tu compra quedó guardada: vuelve a intentarlo más tarde o contáctanos.</p>
+  {% endif %}</div>
 {% endblock %}

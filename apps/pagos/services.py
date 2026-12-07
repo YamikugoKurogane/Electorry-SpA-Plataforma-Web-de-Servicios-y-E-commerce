@@ -50,7 +50,9 @@ def confirmar_pago(token, pasarela=None, cancelado=False, request=None):
         )
         if pago is None:
             return None
-        if pago.final:  # reintento / doble clic / recarga de la página de retorno
+        # Reintento / doble clic / recarga de la página de retorno. Un rechazo solo se reevalúa si el proveedor admite
+        # que el cliente reintente sobre la misma orden (Mercado Pago): ahí el aviso de pago puede llegar después.
+        if pago.final and not (pago.estado == EstadoPago.RECHAZADO and pasarela.reabrir_rechazados):
             return pago
         if cancelado:
             pago.estado = EstadoPago.RECHAZADO
@@ -67,10 +69,29 @@ def confirmar_pago(token, pasarela=None, cancelado=False, request=None):
             return pago  # sigue INICIADO: el cliente puede reintentar la confirmación
         pago.detalle = resultado.detalle
         pago.referencia = resultado.referencia[:100]
-        if resultado.aprobado:
+        if resultado.pendiente:  # el proveedor aún no decide: se espera su aviso o un nuevo retorno del cliente
+            pago.estado = EstadoPago.INICIADO
+            pago.save(update_fields=["estado", "detalle", "referencia", "actualizado"])
+            return pago
+        aprobado = resultado.aprobado
+        if aprobado and resultado.monto is not None and resultado.monto != pago.monto:
+            # Nunca se da por pagada una venta si el monto cobrado no es el de la venta.
+            log.error("Monto no coincide en pago %s: esperado %s, cobrado %s", pago.pk, pago.monto, resultado.monto)
+            pago.detalle = {**resultado.detalle, "alerta": "monto_no_coincide"}
+            aprobado = False
+        if aprobado:
             pago.estado = EstadoPago.APROBADO
+            if Pago.objects.filter(venta_id=pago.venta_id, estado=EstadoPago.APROBADO).exclude(pk=pago.pk).exists():
+                # El cliente pagó por dos medios distintos: hay que reembolsar uno a mano.
+                log.error("DOBLE PAGO en la venta %s (pago %s): revisar y reembolsar", pago.venta_id, pago.pk)
+                pago.detalle = {**pago.detalle, "alerta": "doble_pago"}
             pago.save()
-            ventas.marcar_pagada(pago.venta_id, referencia=f"{pago.proveedor}:{pago.referencia}", request=request)
+            try:
+                ventas.marcar_pagada(pago.venta_id, referencia=f"{pago.proveedor}:{pago.referencia}", request=request)
+            except ventas.VentaError as exc:  # p. ej. la venta se canceló mientras el cliente pagaba
+                log.error("Pago %s aprobado sobre una venta no pagable: %s", pago.pk, exc)
+                pago.detalle = {**pago.detalle, "alerta": "venta_no_pagable"}
+                pago.save(update_fields=["detalle", "actualizado"])
         else:
             pago.estado = EstadoPago.RECHAZADO
             pago.save()
